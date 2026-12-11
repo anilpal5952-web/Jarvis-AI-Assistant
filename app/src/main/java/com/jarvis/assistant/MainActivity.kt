@@ -222,7 +222,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             p.color = 0xFFFFD3B2.toInt()
             canvas.drawOval(RectF(cx-dp(37), cy-dp(42), cx+dp(37), cy+dp(43)), p)
             p.color = 0xFF17243B.toInt()
-            val hair = Path().apply { moveTo(cx-dp(38), cy-dp(13)); quadraticTo(cx-dp(35), cy-dp(60), cx, cy-dp(48)); quadraticTo(cx+dp(35), cy-dp(58), cx+dp(39), cy-dp(10)); quadraticTo(cx+dp(12), cy-dp(30), cx-dp(4), cy-dp(20)); quadraticTo(cx-dp(22), cy-dp(1), cx-dp(38), cy-dp(13)); close() }
+            val hair = Path().apply { moveTo(cx-dp(38), cy-dp(13)); quadTo(cx-dp(35), cy-dp(60), cx, cy-dp(48)); quadTo(cx+dp(35), cy-dp(58), cx+dp(39), cy-dp(10)); quadTo(cx+dp(12), cy-dp(30), cx-dp(4), cy-dp(20)); quadTo(cx-dp(22), cy-dp(1), cx-dp(38), cy-dp(13)); close() }
             canvas.drawPath(hair, p)
             p.color = 0xFF20354D.toInt()
             val blink = (t % 3600) in 1750..1880
