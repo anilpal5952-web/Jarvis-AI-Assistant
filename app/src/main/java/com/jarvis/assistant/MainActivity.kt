@@ -14,6 +14,8 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
@@ -22,6 +24,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var statusText: TextView
     private lateinit var heardText: TextView
     private var ttsReady = false
+    private val hindiLocale = Locale("hi", "IN")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,14 +49,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         val subtitle = TextView(this).apply {
-            text = "YOUR PERSONAL AI ASSISTANT"
-            textSize = 12f
+            text = "आपका अपना AI असिस्टेंट"
+            textSize = 16f
             gravity = Gravity.CENTER
             setTextColor(0xFFB8D8EA.toInt())
         }
 
         statusText = TextView(this).apply {
-            text = "READY"
+            text = "तैयार हूँ"
             textSize = 16f
             gravity = Gravity.CENTER
             setTextColor(0xFF61E6C2.toInt())
@@ -61,7 +64,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         heardText = TextView(this).apply {
-            text = "Tap the microphone and say: Hello Jarvis"
+            text = "माइक्रोफ़ोन दबाएँ और कहें: नमस्ते जार्विस"
             textSize = 18f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
@@ -69,13 +72,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         val listenButton = Button(this).apply {
-            text = "🎙  SPEAK TO JARVIS"
+            text = "🎙  जार्विस से बात करें"
             textSize = 16f
             setOnClickListener { startListening() }
         }
 
         val note = TextView(this).apply {
-            text = "Starter version • Voice input and spoken replies"
+            text = "हिंदी वॉइस इनपुट और बोलकर जवाब"
             textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(0xFF91A9BB.toInt())
@@ -107,7 +110,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun startListening() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            statusText.text = "Speech recognition is not available on this phone"
+            statusText.text = "इस फ़ोन पर आवाज़ पहचान उपलब्ध नहीं है"
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -119,24 +122,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
                 recognizer.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
-                        statusText.text = "LISTENING..."
+                        statusText.text = "सुन रहा हूँ..."
                     }
                     override fun onBeginningOfSpeech() {
-                        statusText.text = "I'M LISTENING"
+                        statusText.text = "बोलिए, मैं सुन रहा हूँ"
                     }
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {
-                        statusText.text = "THINKING..."
+                        statusText.text = "समझ रहा हूँ..."
                     }
                     override fun onError(error: Int) {
-                        statusText.text = "Didn't catch that. Tap and try again."
+                        statusText.text = "आवाज़ समझ नहीं आई। फिर से कोशिश करें।"
                     }
                     override fun onResults(results: Bundle?) {
                         val words = results
                             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                             ?.firstOrNull().orEmpty()
-                        heardText.text = words.ifBlank { "I didn't hear anything." }
                         respondTo(words)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
@@ -147,38 +149,50 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Jarvis")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "जार्विस से हिंदी में बात करें")
         }
-        statusText.text = "STARTING..."
+        statusText.text = "शुरू हो रहा है..."
         speechRecognizer?.startListening(intent)
     }
 
     private fun respondTo(command: String) {
+        val normalized = command.lowercase(Locale.ROOT)
         val reply = when {
-            command.isBlank() -> "Please say that again."
-            command.contains("hello", ignoreCase = true) ||
-                command.contains("hi", ignoreCase = true) ->
-                "Hello! I am Jarvis. How can I help you?"
-            command.contains("your name", ignoreCase = true) ->
-                "My name is Jarvis, your personal assistant."
-            command.contains("time", ignoreCase = true) ->
-                "The time is " + java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(java.util.Date())
-            command.contains("who are you", ignoreCase = true) ->
-                "I am your Android assistant. This is the first starter version."
+            command.isBlank() -> "कृपया एक बार फिर बोलिए।"
+            listOf("नमस्ते", "नमस्कार", "hello", "हेलो", "हाय", "hi").any { normalized.contains(it) } ->
+                "नमस्ते! मैं जार्विस हूँ। बताइए, मैं आपकी क्या मदद करूँ?"
+            listOf("तुम्हारा नाम", "आपका नाम", "नाम क्या").any { normalized.contains(it) } ||
+                normalized.contains("your name") ->
+                "मेरा नाम जार्विस है। मैं आपका निजी सहायक हूँ।"
+            listOf("समय", "कितने बजे", "टाइम").any { normalized.contains(it) } ||
+                normalized.contains("time") ->
+                "अभी समय है " + SimpleDateFormat("h:mm a", hindiLocale).format(Date())
+            listOf("तुम कौन", "आप कौन", "कौन हो").any { normalized.contains(it) } ||
+                normalized.contains("who are you") ->
+                "मैं जार्विस हूँ, आपका एंड्रॉयड सहायक।"
             else ->
-                "I heard you say: $command. More AI features will be added in the next version."
+                "मैंने सुना: $command। अभी मैं शुरुआती संस्करण हूँ। जल्द ही और सुविधाएँ जोड़ेंगे।"
         }
-        statusText.text = "JARVIS REPLIED"
-        heardText.text = "$command\n\n$reply"
-        if (ttsReady) textToSpeech?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis-reply")
+        statusText.text = "जार्विस ने जवाब दिया"
+        heardText.text = "आपने कहा: $command\n\n$reply"
+        if (ttsReady) {
+            textToSpeech?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis-reply")
+        } else {
+            statusText.text = "हिंदी आवाज़ उपलब्ध नहीं है। फ़ोन की Text-to-speech सेटिंग में हिंदी आवाज़ डाउनलोड करें।"
+        }
     }
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val result = textToSpeech?.setLanguage(Locale.getDefault())
+            val result = textToSpeech?.setLanguage(hindiLocale)
             ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
+            if (!ttsReady && ::statusText.isInitialized) {
+                statusText.text = "हिंदी आवाज़ के लिए फ़ोन में हिंदी TTS डेटा इंस्टॉल करें"
+            }
         }
     }
 
