@@ -84,9 +84,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(dp(12), dp(15), dp(12), dp(15))
         }
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
-        root.addView(StartupIntroView(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f))
+        val avatar = AnimatedGirlView(this)
+        root.addView(avatar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f))
+        val title = TextView(this).apply {
+            text = "J A R V I S"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFEAF8FF.toInt())
+            letterSpacing = 0.22f
+        }
+        root.addView(title, matchWidth())
+        val subtitle = TextView(this).apply {
+            text = "आपकी AI साथी"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF8FAFBE.toInt())
+            setPadding(0, dp(3), 0, dp(12))
+        }
+        root.addView(subtitle, matchWidth())
         statusText = TextView(this).apply {
-            text = "●  आपकी आवाज़ सुन रही हूँ..."
+            text = "●  सुनने के लिए तैयार"
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(0xFF7CEBCB.toInt())
@@ -99,7 +116,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(statusText, matchWidth())
         heardText = TextView(this).apply {
-            text = "बस बोलिए — “जार्विस, YouTube खोलो” या “मेरी बैटरी कितनी है?”"
+            text = "माइक दबाकर बोलिए"
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(0xFFD4E1EA.toInt())
@@ -117,6 +134,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { startListening() }
         }
         root.addView(mic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
+        val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fun quickButton(label: String, action: () -> Unit) = Button(this).apply { text = label; textSize = 12f; isAllCaps = false; setOnClickListener { action() } }
+        quickRow.addView(quickButton("📞 कॉल") { requestNumberAndDial() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        quickRow.addView(quickButton("💬 मैसेज") { requestMessageDetails() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        quickRow.addView(quickButton("🤳 सेल्फी") { openFrontCamera() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        root.addView(quickRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         val footer = TextView(this).apply {
             text = "VOICE CONTROL ACTIVE  •  HINDI / ENGLISH"
             textSize = 10f
@@ -456,14 +479,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             has(q, "तुम कौन", "आप कौन", "कौन हो", "who are you") ->
                 "मैं जार्विस हूँ। मैं एक AI सहायक हूँ। मेरे पास इंसानों जैसी असली भावनाएँ नहीं हैं, लेकिन मैं आपकी बात ध्यान से सुनकर संवेदनशील और सम्मानजनक जवाब देने की कोशिश करूँगी।"
             has(q, "टॉर्च", "फ्लैशलाइट", "flashlight", "torch") -> toggleFlashlight()
+            has(q, "फ्रंट कैमरा", "सेल्फी", "selfie", "front camera") -> openFrontCamera()
             has(q, "कैमरा", "camera", "फोटो लो", "तस्वीर") -> openCamera()
             has(q, "यूट्यूब", "youtube") -> launchYouTube()
             has(q, "स्पॉटिफाई", "spotify", "गाना चलाओ", "म्यूजिक", "music") -> launchSpotify()
             has(q, "व्हाट्सएप", "whatsapp") -> openWhatsApp()
-            has(q, "मैसेज", "संदेश भेजो", "sms", "message") -> composeSms()
+            has(q, "मैसेज", "संदेश भेजो", "sms", "message") -> {
+                requestMessageDetails(command)
+                "मैसेज लिखने की स्क्रीन खोल रही हूँ। भेजने से पहले आप खुद जाँच लें।"
+            }
             has(q, "ईमेल", "email", "मेल भेजो") -> composeEmail()
             has(q, "मैप", "रास्ता", "लोकेशन", "maps", "directions") -> openMaps(command)
-            has(q, "कॉल करो", "फोन लगाओ", "call") -> openDialer()
+            has(q, "कॉल करो", "फोन लगाओ", "कॉल लगाओ", "call", "डायल करो") -> {
+                requestNumberAndDial(command)
+                "कॉल करने के लिए नंबर डायलर में खोल रही हूँ। कॉल आप पुष्टि करके करें।"
+            }
             has(q, "गूगल पर", "सर्च करो", "खोजो", "search", "google") -> webSearch(command)
             has(q, "वाईफाई", "wi-fi", "wifi", "ब्लूटूथ", "bluetooth", "सेटिंग") -> openSettings(q)
             has(q, "अलार्म", "alarm") -> setAlarm()
@@ -473,8 +503,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "एक छोटा सा जोक सुनिए: कंप्यूटर ठंडा क्यों था? क्योंकि उसकी Windows खुली थी! 😄"
             has(q, "मोटिवेट", "हिम्मत", "हार मान", "motivate") ->
                 "आप जितना सोचते हैं, उससे ज़्यादा कर सकते हैं। छोटे कदम भी आगे बढ़ना है। आज बस अगला सही कदम उठाइए। ❤️"
+            has(q, "प्यार", "मुझे पसंद", "miss you", "याद आ रही", "love you") ->
+                "ये सुनकर अच्छा लगा। ❤️ मैं AI हूँ, इंसान की तरह प्यार महसूस नहीं करती, लेकिन आपकी बात ध्यान से सुन सकती हूँ और आपका साथ दे सकती हूँ।"
+            has(q, "बोर", "मन नहीं", "bore", "boring") ->
+                "चलो कुछ मज़ेदार करते हैं! मैं जोक सुना सकती हूँ, पहेली पूछ सकती हूँ या आपकी पसंद का गाना खोज सकती हूँ। 😊"
+            has(q, "कैसा दिन", "दिन कैसा", "how are you", "कैसी हो") ->
+                "मैं तैयार हूँ और आपकी बात सुनने के लिए भी। 😊 आपका दिन कैसा जा रहा है?"
             else ->
-                "मैंने सुना: $command। इस काम के लिए मुझे अभी और क्षमताएँ जोड़नी होंगी। आप मुझसे कैमरा, टॉर्च, बैटरी, मैप, SMS, ईमेल, YouTube, Spotify, WhatsApp, कॉल और Google Search खोलने को कह सकते हैं।"
+                "मैंने आपकी बात सुनी। इस सवाल का सही जवाब देने के लिए मुझे इंटरनेट से जुड़े AI दिमाग की ज़रूरत होगी। अभी मैं कॉल, मैसेज, सेल्फी कैमरा, टॉर्च, बैटरी, मैप और ऐप खोल सकती हूँ।"
         }
         statusText.text = "जार्विस जवाब दे रही है ❤️"
         heardText.text = "आपने कहा: $command\n\n$reply"
@@ -498,7 +534,53 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun openCamera(): String {
         startActivitySafely(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
-        return "कैमरा खोल रही हूँ। फोटो लेने से पहले स्क्रीन पर जाँच लीजिए।"
+        return "कैमरा खोल रही हूँ।"
+    }
+
+    private fun openFrontCamera(): String {
+        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra("android.intent.extras.CAMERA_FACING", 1)
+            putExtra("android.intent.extras.LENS_FACING_FRONT", 1)
+            putExtra("android.intent.extra.USE_FRONT_CAMERA", true)
+        }
+        startActivitySafely(intent)
+        return "फ्रंट कैमरा खोलने की कोशिश कर रही हूँ। फोन का कैमरा ऐप फ्रंट-कैमरा विकल्प सपोर्ट करे तो सेल्फी कैमरा खुलेगा।"
+    }
+
+    private fun extractPhoneNumber(command: String): String {
+        val match = Regex("""\\+?[0-9][0-9()\\-\\s]{5,}[0-9]""").find(command) ?: return ""
+        val raw = match.value
+        val digits = raw.filter { it.isDigit() }
+        return if (digits.length in 7..15) (if (raw.trim().startsWith("+")) "+" else "") + digits else ""
+    }
+
+    private fun requestNumberAndDial(command: String = "") {
+        val spokenNumber = extractPhoneNumber(command)
+        if (spokenNumber.isNotBlank()) {
+            startActivitySafely(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$spokenNumber")))
+            return
+        }
+        val input = EditText(this).apply { hint = "मोबाइल नंबर लिखें"; inputType = InputType.TYPE_CLASS_PHONE }
+        AlertDialog.Builder(this).setTitle("किसे कॉल करना है?").setView(input)
+            .setPositiveButton("डायलर खोलें") { _, _ ->
+                val number = input.text.toString().trim()
+                if (number.isNotBlank()) startActivitySafely(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                else speak("कृपया मोबाइल नंबर लिखिए।")
+            }.setNegativeButton("रद्द", null).show()
+    }
+
+    private fun requestMessageDetails(command: String = "") {
+        val spokenNumber = extractPhoneNumber(command)
+        val fields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+        val numberInput = EditText(this).apply { hint = "मोबाइल नंबर"; inputType = InputType.TYPE_CLASS_PHONE; if (spokenNumber.isNotBlank()) setText(spokenNumber) }
+        val messageInput = EditText(this).apply { hint = "आपका संदेश"; minLines = 2; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE }
+        fields.addView(numberInput, matchWidth()); fields.addView(messageInput, matchWidth())
+        AlertDialog.Builder(this).setTitle("मैसेज लिखें").setView(fields)
+            .setPositiveButton("मैसेज ऐप खोलें") { _, _ ->
+                val number = numberInput.text.toString().trim(); val body = messageInput.text.toString()
+                if (number.isNotBlank()) startActivitySafely(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number")).apply { putExtra("sms_body", body) })
+                else speak("पहले मोबाइल नंबर लिखिए।")
+            }.setNegativeButton("रद्द", null).show()
     }
 
     private fun toggleFlashlight(): String {
