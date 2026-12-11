@@ -133,7 +133,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 cornerRadius = dp(30).toFloat()
                 setColor(0xFFEAFBFF.toInt())
             }
-            setOnClickListener { startListening() }
+            setOnClickListener { onTalkButtonPressed() }
         }
         root.addView(mic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
         val features = Button(this).apply {
@@ -443,6 +443,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } else if (::statusText.isInitialized) {
             statusText.text = "माइक्रोफ़ोन अनुमति दें, तभी मैं आपकी आवाज़ सुन पाऊँगी।"
         }
+    }
+
+    private fun onTalkButtonPressed() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            statusText.text = "माइक्रोफ़ोन अनुमति माँगी जा रही है..."
+            requestAudioPermission()
+            return
+        }
+        statusText.text = "●  माइक्रोफ़ोन शुरू हो रहा है..."
+        heardText.text = "जी, बोलिए — मैं सुन रही हूँ।"
+        try { speechRecognizer?.cancel() } catch (_: Exception) { }
+        uiHandler.postDelayed({ startListening() }, 350L)
     }
 
     private fun startListening() {
