@@ -2,12 +2,16 @@ package com.jarvis.assistant
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Bundle
 import android.provider.AlarmClock
+import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -28,6 +32,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var statusText: TextView
     private lateinit var heardText: TextView
     private var ttsReady = false
+    private var torchOn = false
     private val hindiLocale = Locale("hi", "IN")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,21 +80,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             textSize = 16f
             setOnClickListener { startListening() }
         }
+        val cameraButton = Button(this).apply {
+            text = "📷  कैमरा खोलें"
+            setOnClickListener { openCamera() }
+        }
+        val torchButton = Button(this).apply {
+            text = "🔦  टॉर्च चालू / बंद"
+            setOnClickListener { heardText.text = toggleFlashlight() }
+        }
         val note = TextView(this).apply {
-            text = "हिंदी में बात करें • मैं ध्यान से सुनूँगी"
+            text = "हिंदी या English में बोलें • मैं ध्यान से सुनूँगी"
             textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(0xFF91A9BB.toInt())
-            setPadding(0, 30, 0, 0)
+            setPadding(0, 24, 0, 0)
         }
         root.addView(title, matchWidth())
         root.addView(subtitle, matchWidth())
         root.addView(statusText, matchWidth())
         root.addView(heardText, matchWidth())
-        root.addView(listenButton, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
+        root.addView(listenButton, matchWidth())
+        root.addView(cameraButton, matchWidth())
+        root.addView(torchButton, matchWidth())
         root.addView(note, matchWidth())
         setContentView(root)
     }
@@ -123,7 +135,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() { statusText.text = "आपकी बात समझ रही हूँ..." }
                     override fun onError(error: Int) {
-                        statusText.text = "आवाज़ साफ़ नहीं आई। एक बार फिर बोलिए।"
+                        statusText.text = "आवाज़ साफ़ नहीं आई। इंटरनेट और माइक्रोफ़ोन जाँचकर फिर बोलिए।"
                     }
                     override fun onResults(results: Bundle?) {
                         val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -140,7 +152,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "जार्विस से हिंदी में बात करें")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "जार्विस से हिंदी या English में बात करें")
         }
         statusText.text = "शुरू हो रहा है..."
         speechRecognizer?.startListening(intent)
@@ -152,35 +164,47 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             command.isBlank() -> "माफ़ कीजिए, आपकी आवाज़ सुनाई नहीं दी। फिर से बोलिए ना।"
             has(q, "नमस्ते", "नमस्कार", "hello", "हेलो", "हाय", "hi") ->
                 "नमस्ते! ❤️ आपसे बात करके अच्छा लगा। बताइए, आज मैं आपके लिए क्या करूँ?"
-            has(q, "उदास", "दुखी", "रोना", "अकेला", "अकेली", "परेशान", "टेंशन", "तनाव") ->
-                "अरे, क्या हुआ? ❤️ अगर आपका मन भारी है तो आराम से बताइए। मैं बिना जज किए आपकी बात सुनूँगी। आप अकेले नहीं हैं।"
-            has(q, "गुस्सा", "नाराज़", "नफरत", "चिढ़") ->
-                "लगता है आज कुछ बहुत परेशान करने वाला हुआ है। पहले एक गहरी साँस लीजिए। चाहें तो मुझे बताइए, मैं सुन रही हूँ।"
-            has(q, "खुश", "मज़ा", "मजा", "बहुत अच्छा", "शानदार") ->
-                "वाह! यह सुनकर मुझे अच्छा लगा। आपकी खुशी बनी रहे! 😊 बताइए, आज क्या खास हुआ?"
-            has(q, "थक", "नींद", "आराम") ->
+            has(q, "उदास", "दुखी", "रोना", "अकेला", "अकेली", "परेशान", "टेंशन", "तनाव", "sad", "upset", "lonely") ->
+                "अरे, क्या हुआ? ❤️ अगर आपका मन भारी है तो आराम से बताइए। मैं बिना जज किए आपकी बात सुनूँगी। क्या आप बताना चाहेंगे कि क्या हुआ?"
+            has(q, "गुस्सा", "नाराज़", "नफरत", "चिढ़", "angry", "mad") ->
+                "लगता है कुछ परेशान करने वाला हुआ है। पहले एक गहरी साँस लीजिए। जब आप तैयार हों, मुझे बताइए—मैं ध्यान से सुन रही हूँ।"
+            has(q, "खुश", "मज़ा", "मजा", "बहुत अच्छा", "शानदार", "happy", "great") ->
+                "वाह! 😊 आपकी खुशी की बात सुनकर अच्छा लगा। बताइए, आज क्या खास हुआ?"
+            has(q, "डर", "घबराहट", "चिंता", "anxious", "scared") ->
+                "मैं सुन रही हूँ। धीरे-धीरे साँस लीजिए। आप चाहें तो बताइए कि किस बात की चिंता हो रही है। हम एक-एक कदम सोचेंगे।"
+            has(q, "थक", "नींद", "आराम", "tired", "sleepy") ->
                 "आपने बहुत काम किया होगा। थोड़ा पानी पीजिए और आराम भी कर लीजिए। आपकी सेहत ज़रूरी है। ❤️"
             has(q, "धन्यवाद", "शुक्रिया", "thank you", "thanks") ->
-                "अरे, इसमें धन्यवाद कैसा! मैं आपकी मदद के लिए यहीं हूँ। ❤️"
+                "अरे, इसमें धन्यवाद कैसा! आपकी मदद करके खुशी हुई। ❤️"
             has(q, "समय", "कितने बजे", "टाइम", "time") ->
                 "अभी समय है " + SimpleDateFormat("h:mm a", hindiLocale).format(Date())
-            has(q, "तारीख", "आज कौन सा दिन", "date") ->
+            has(q, "तारीख", "आज कौन सा दिन", "date", "दिन कौन सा") ->
                 "आज की तारीख है " + SimpleDateFormat("EEEE, d MMMM yyyy", hindiLocale).format(Date())
+            has(q, "बैटरी", "battery", "चार्ज कितना") -> batteryStatus()
             has(q, "तुम्हारा नाम", "आपका नाम", "नाम क्या", "your name") ->
                 "मेरा नाम जार्विस है। मैं आपकी दोस्ताना AI साथी हूँ।"
             has(q, "तुम कौन", "आप कौन", "कौन हो", "who are you") ->
                 "मैं जार्विस हूँ। मैं एक AI सहायक हूँ। मेरे पास इंसानों जैसी असली भावनाएँ नहीं हैं, लेकिन मैं आपकी बात ध्यान से सुनकर संवेदनशील और सम्मानजनक जवाब देने की कोशिश करूँगी।"
+            has(q, "टॉर्च", "फ्लैशलाइट", "flashlight", "torch") -> toggleFlashlight()
+            has(q, "कैमरा", "camera", "फोटो लो", "तस्वीर") -> openCamera()
             has(q, "यूट्यूब", "youtube") -> launchYouTube()
             has(q, "स्पॉटिफाई", "spotify", "गाना चलाओ", "म्यूजिक", "music") -> launchSpotify()
-            has(q, "व्हाट्सएप", "whatsapp") -> shareWhatsApp()
+            has(q, "व्हाट्सएप", "whatsapp") -> openWhatsApp()
+            has(q, "मैसेज", "संदेश भेजो", "sms", "message") -> composeSms()
+            has(q, "ईमेल", "email", "मेल भेजो") -> composeEmail()
+            has(q, "मैप", "रास्ता", "लोकेशन", "maps", "directions") -> openMaps(command)
             has(q, "कॉल करो", "फोन लगाओ", "call") -> openDialer()
-            has(q, "गूगल पर", "सर्च करो", "खोजो", "search") -> webSearch(command)
+            has(q, "गूगल पर", "सर्च करो", "खोजो", "search", "google") -> webSearch(command)
             has(q, "वाईफाई", "wi-fi", "wifi", "ब्लूटूथ", "bluetooth", "सेटिंग") -> openSettings(q)
             has(q, "अलार्म", "alarm") -> setAlarm()
             has(q, "आवाज़ कम", "वॉल्यूम कम", "volume down") -> changeVolume(false)
             has(q, "आवाज़ बढ़ा", "वॉल्यूम बढ़ा", "volume up") -> changeVolume(true)
+            has(q, "मज़ाक", "जोक", "joke") ->
+                "एक छोटा सा जोक सुनिए: कंप्यूटर ठंडा क्यों था? क्योंकि उसकी Windows खुली थी! 😄"
+            has(q, "मोटिवेट", "हिम्मत", "हार मान", "motivate") ->
+                "आप जितना सोचते हैं, उससे ज़्यादा कर सकते हैं। छोटे कदम भी आगे बढ़ना है। आज बस अगला सही कदम उठाइए। ❤️"
             else ->
-                "मैंने सुना: $command। मैं अभी शुरुआती संस्करण हूँ। आप मुझसे समय पूछ सकती हैं या YouTube, Spotify, WhatsApp, कॉल और Google Search खोलने को कह सकती हैं।"
+                "मैंने सुना: $command। इस काम के लिए मुझे अभी और क्षमताएँ जोड़नी होंगी। आप मुझसे कैमरा, टॉर्च, बैटरी, मैप, SMS, ईमेल, YouTube, Spotify, WhatsApp, कॉल और Google Search खोलने को कह सकते हैं।"
         }
         statusText.text = "जार्विस जवाब दे रही है ❤️"
         heardText.text = "आपने कहा: $command\n\n$reply"
@@ -189,9 +213,37 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun has(text: String, vararg words: String) = words.any { text.contains(it) }
 
+    private fun batteryStatus(): String {
+        val battery = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val level = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        return "आपके फ़ोन की बैटरी $level प्रतिशत है।"
+    }
+
+    private fun openCamera(): String {
+        startActivitySafely(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
+        return "कैमरा खोल रही हूँ। फोटो लेने से पहले स्क्रीन पर जाँच लीजिए।"
+    }
+
+    private fun toggleFlashlight(): String {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 42)
+            return "टॉर्च चलाने के लिए कैमरा अनुमति चाहिए। कृपया अनुमति दें और फिर दोबारा कहें।"
+        }
+        return try {
+            val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val id = manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it)
+                .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+                ?: return "इस फ़ोन में फ्लैशलाइट उपलब्ध नहीं है।"
+            torchOn = !torchOn
+            manager.setTorchMode(id, torchOn)
+            if (torchOn) "टॉर्च चालू कर दी है।" else "टॉर्च बंद कर दी है।"
+        } catch (_: Exception) {
+            "टॉर्च चालू नहीं हो पाई। कृपया कैमरा अनुमति और फ़ोन की स्थिति जाँचें।"
+        }
+    }
+
     private fun launchYouTube(): String {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com"))
-        startActivitySafely(intent)
+        startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com")))
         return "YouTube खोल रही हूँ। आपका पसंदीदा वीडियो खोजिए।"
     }
 
@@ -202,15 +254,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         return "Spotify खोलने की कोशिश कर रही हूँ। चलिए, संगीत सुनते हैं।"
     }
 
-    private fun shareWhatsApp(): String {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "नमस्ते! यह संदेश Jarvis की मदद से भेजा जा रहा है।")
-            setPackage("com.whatsapp")
-        }
-        if (send.resolveActivity(packageManager) != null) startActivity(send)
+    private fun openWhatsApp(): String {
+        val app = packageManager.getLaunchIntentForPackage("com.whatsapp")
+        if (app != null) startActivity(app)
         else startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.whatsapp.com")))
-        return "WhatsApp खोल रही हूँ। संदेश भेजने से पहले आप उसे खुद जाँचकर भेजें।"
+        return "WhatsApp खोल रही हूँ। संदेश आप खुद जाँचकर भेजें।"
+    }
+
+    private fun composeSms(): String {
+        startActivitySafely(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")))
+        return "SMS लिखने की स्क्रीन खोल रही हूँ। नंबर और संदेश जाँचकर खुद भेजें।"
+    }
+
+    private fun composeEmail(): String {
+        startActivitySafely(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")))
+        return "ईमेल ऐप खोल रही हूँ। प्राप्तकर्ता और संदेश जाँचकर खुद भेजें।"
+    }
+
+    private fun openMaps(command: String): String {
+        val query = command.replace(Regex("(?i)मैप|रास्ता|लोकेशन|maps|directions|दिखाओ"), "").trim()
+        val uri = Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(query.ifBlank { "nearby places" }))
+        startActivitySafely(Intent(Intent.ACTION_VIEW, uri))
+        return "Google Maps खोल रही हूँ। रास्ता और जगह स्क्रीन पर जाँच लीजिए।"
     }
 
     private fun openDialer(): String {
@@ -219,7 +284,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun webSearch(command: String): String {
-        val query = command.replace(Regex("(?i)गूगल पर|सर्च करो|खोजो|search"), "").trim()
+        val query = command.replace(Regex("(?i)गूगल पर|सर्च करो|खोजो|search|google"), "").trim()
         val url = "https://www.google.com/search?q=" + Uri.encode(query.ifBlank { "Google Search" })
         startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         return "Google पर खोज रही हूँ।"
