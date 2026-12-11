@@ -29,6 +29,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -393,12 +394,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     override fun onEndOfSpeech() { statusText.text = "समझ रही हूँ..." }
                     override fun onError(error: Int) {
                         statusText.text = "आवाज़ का इंतज़ार है... बोलकर देखिए"
-                        if (voiceLoopEnabled) uiHandler.postDelayed({ startListening() }, 1400L)
+                        if (voiceLoopEnabled && error != SpeechRecognizer.ERROR_CLIENT) {
+                            uiHandler.postDelayed({ startListening() }, 1800L)
+                        }
                     }
                     override fun onResults(results: Bundle?) {
-                        val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                        val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
+                        val confidence = scores?.firstOrNull() ?: -1f
+                        if (words.isBlank() || words.length < 2 || (confidence >= 0f && confidence < 0.50f)) {
+                            statusText.text = "आवाज़ साफ़ नहीं आई — फिर से बोलिए"
+                            if (voiceLoopEnabled) uiHandler.postDelayed({ startListening() }, 1200L)
+                            return
+                        }
+                        // Do not restart the microphone here. speak() restarts it only after
+                        // the reply has completely finished, preventing JARVIS from hearing itself.
                         respondTo(words)
-                        if (voiceLoopEnabled) uiHandler.postDelayed({ startListening() }, 2600L)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
                     override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -470,7 +481,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         speak(reply)
     }
 
-    private fun has(text: String, vararg words: String) = words.any { text.contains(it) }
+    private fun has(text: String, vararg words: String): Boolean = words.any { word ->
+        if (word.any { it.code < 128 && it.isLetter() }) {
+            Regex("(?<![A-Za-z])" + Regex.escape(word.lowercase(Locale.ROOT)) + "(?![A-Za-z])")
+                .containsMatchIn(text)
+        } else {
+            text.contains(word)
+        }
+    }
 
     private fun batteryStatus(): String {
         val battery = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
@@ -584,8 +602,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun speak(message: String) {
-        if (ttsReady) textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis-reply")
-        else statusText.text = "हिंदी आवाज़ के लिए फोन में Hindi Text-to-speech voice डाउनलोड करें।"
+        // Half-duplex voice: never listen to the microphone while speaking.
+        try { speechRecognizer?.cancel() } catch (_: Exception) { }
+        if (ttsReady) {
+            val result = textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis-reply")
+            if (result == TextToSpeech.ERROR && voiceLoopEnabled) {
+                uiHandler.postDelayed({ startListening() }, 1200L)
+            }
+        } else {
+            statusText.text = "हिंदी आवाज़ के लिए फोन में Hindi Text-to-speech voice डाउनलोड करें।"
+            if (voiceLoopEnabled) uiHandler.postDelayed({ startListening() }, 1800L)
+        }
     }
 
     override fun onInit(status: Int) {
@@ -598,6 +625,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (femaleHindiVoice != null) textToSpeech?.voice = femaleHindiVoice
             textToSpeech?.setPitch(1.08f)
             textToSpeech?.setSpeechRate(0.94f)
+            textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    uiHandler.post { statusText.text = "जार्विस बोल रही है ❤️" }
+                }
+                override fun onDone(utteranceId: String?) {
+                    if (voiceLoopEnabled) uiHandler.postDelayed({ startListening() }, 700L)
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    if (voiceLoopEnabled) uiHandler.postDelayed({ startListening() }, 1500L)
+                }
+            })
             ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
             if (!ttsReady && ::statusText.isInitialized) {
