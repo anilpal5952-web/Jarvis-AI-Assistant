@@ -7,6 +7,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.media.ToneGenerator
+import android.app.AlertDialog
+import android.os.Handler
+import android.os.Looper
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.view.View
+import android.widget.EditText
+import android.text.InputType
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
@@ -33,12 +45,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var heardText: TextView
     private var ttsReady = false
     private var torchOn = false
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var startupTone: ToneGenerator? = null
+    private var personality = "प्यारी और दोस्ताना"
     private val hindiLocale = Locale("hi", "IN")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         textToSpeech = TextToSpeech(this, this)
         buildScreen()
+        playStartupSound()
         requestAudioPermission()
     }
 
@@ -47,7 +63,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(28, 36, 28, 36)
-            setBackgroundColor(0xFF071426.toInt())
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF030B18.toInt(), 0xFF0A2340.toInt(), 0xFF061426.toInt()))
         }
         val title = TextView(this).apply {
             text = "J A R V I S"
@@ -97,13 +113,135 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(title, matchWidth())
         root.addView(subtitle, matchWidth())
+        root.addView(AnimatedBoyView(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(210)))
+        val welcome = TextView(this).apply {
+            text = "नमस्ते! मैं आपकी JARVIS साथी हूँ ❤️"
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF8CEBFF.toInt())
+        }
+        root.addView(welcome, matchWidth())
         root.addView(statusText, matchWidth())
         root.addView(heardText, matchWidth())
         root.addView(listenButton, matchWidth())
         root.addView(cameraButton, matchWidth())
         root.addView(torchButton, matchWidth())
+        val memoryButton = Button(this).apply { text = "🧠  मेरी यादें / नाम सेव करें"; setOnClickListener { editMemory() } }
+        val soulButton = Button(this).apply { text = "✨  JARVIS का स्वभाव चुनें"; setOnClickListener { choosePersonality() } }
+        val worldButton = Button(this).apply { text = "🌍  World Monitor / खबरें"; setOnClickListener { openWorldMonitor() } }
+        val agentsButton = Button(this).apply { text = "🤖  AI Agent Team"; setOnClickListener { showAgentTeam() } }
+        root.addView(memoryButton, matchWidth())
+        root.addView(soulButton, matchWidth())
+        root.addView(worldButton, matchWidth())
+        root.addView(agentsButton, matchWidth())
         root.addView(note, matchWidth())
         setContentView(root)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun playStartupSound() {
+        try {
+            startupTone = ToneGenerator(AudioManager.STREAM_MUSIC, 65)
+            val tone = startupTone ?: return
+            tone.startTone(ToneGenerator.TONE_DTMF_1, 150)
+            uiHandler.postDelayed({ tone.startTone(ToneGenerator.TONE_DTMF_5, 170) }, 170)
+            uiHandler.postDelayed({ tone.startTone(ToneGenerator.TONE_DTMF_9, 230) }, 370)
+            uiHandler.postDelayed({ tone.release(); startupTone = null }, 750)
+        } catch (_: Exception) { }
+    }
+
+    private fun editMemory() {
+        val prefs = getSharedPreferences("jarvis_memory", MODE_PRIVATE)
+        val input = EditText(this).apply {
+            hint = "जैसे: मेरा नाम ... है"
+            setText(prefs.getString("user_memory", ""))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        AlertDialog.Builder(this).setTitle("JARVIS Memory ❤️")
+            .setMessage("अपना नाम या कोई छोटी पसंद लिखें। यह जानकारी इसी फोन में सेव होगी।")
+            .setView(input)
+            .setPositiveButton("सेव करें") { _, _ ->
+                prefs.edit().putString("user_memory", input.text.toString()).apply()
+                val value = input.text.toString().trim()
+                heardText.text = if (value.isBlank()) "यादें खाली हैं।" else "मैंने यह याद रखा: $value"
+                speak(if (value.isBlank()) "ठीक है, यादें साफ़ हैं।" else "ठीक है, मैंने इसे आपके फोन में सेव कर लिया है।")
+            }.setNegativeButton("रद्द", null).show()
+    }
+
+    private fun choosePersonality() {
+        val choices = arrayOf("प्यारी और दोस्ताना", "शांत और समझदार", "प्रोफेशनल और सीधी")
+        AlertDialog.Builder(this).setTitle("JARVIS Soul / स्वभाव")
+            .setSingleChoiceItems(choices, choices.indexOf(personality).coerceAtLeast(0)) { dialog, which ->
+                personality = choices[which]
+                getSharedPreferences("jarvis_memory", MODE_PRIVATE).edit().putString("personality", personality).apply()
+                statusText.text = "मेरा नया स्वभाव: $personality ❤️"
+                dialog.dismiss()
+            }.setNegativeButton("बंद करें", null).show()
+    }
+
+    private fun openWorldMonitor() {
+        startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse("https://news.google.com/")))
+        heardText.text = "World Monitor: ताज़ा खबरों के लिए Google News खोल दिया है।"
+    }
+
+    private fun showAgentTeam() {
+        AlertDialog.Builder(this).setTitle("JARVIS AI Agent Team")
+            .setMessage("🤖 ALICE — Personal helper\\n🧠 BOB — Research & ideas\\n🛠 CAROL — Phone actions\\n🌍 DAVE — News & world updates\\n\\nयह अभी एजेंट टीम का परिचय है; अलग-अलग autonomous AI agents अभी जुड़े नहीं हैं।")
+            .setPositiveButton("ठीक है", null).show()
+    }
+
+    private inner class AnimatedBoyView(context: Context) : View(context) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat(); val h = height.toFloat()
+            val t = System.currentTimeMillis()
+            val bob = kotlin.math.sin(t / 420.0).toFloat() * dp(4)
+            val cx = w / 2f; val cy = h * 0.46f + bob
+            p.style = Paint.Style.STROKE; p.strokeWidth = dp(2).toFloat(); p.color = 0x6648DFFF
+            canvas.drawCircle(cx, cy, dp(78).toFloat(), p)
+            p.strokeWidth = dp(1).toFloat(); canvas.drawCircle(cx, cy, dp(91).toFloat(), p)
+            p.style = Paint.Style.FILL
+            for (i in 0..11) {
+                val a = t / 900.0 + i * Math.PI / 6
+                val x = cx + kotlin.math.cos(a).toFloat() * dp(91)
+                val y = cy + kotlin.math.sin(a).toFloat() * dp(91)
+                p.color = if (i % 3 == 0) 0xFF8CF4FF.toInt() else 0xFF258BCB.toInt()
+                canvas.drawCircle(x, y, dp(if (i % 3 == 0) 3 else 2).toFloat(), p)
+            }
+            // Friendly animated cartoon boy: hair, face, jacket and blinking eyes.
+            p.color = 0xFF173E68.toInt()
+            canvas.drawRoundRect(RectF(cx-dp(43), cy+dp(43), cx+dp(43), cy+dp(104)), dp(22).toFloat(), dp(22).toFloat(), p)
+            p.color = 0xFF42BCEB.toInt()
+            canvas.drawRoundRect(RectF(cx-dp(24), cy+dp(52), cx+dp(24), cy+dp(99)), dp(12).toFloat(), dp(12).toFloat(), p)
+            p.color = 0xFFFFD3B2.toInt()
+            canvas.drawOval(RectF(cx-dp(10), cy+dp(27), cx+dp(10), cy+dp(53)), p)
+            p.color = 0xFF17243B.toInt()
+            canvas.drawOval(RectF(cx-dp(43), cy-dp(47), cx+dp(43), cy+dp(45)), p)
+            p.color = 0xFFFFD3B2.toInt()
+            canvas.drawOval(RectF(cx-dp(37), cy-dp(42), cx+dp(37), cy+dp(43)), p)
+            p.color = 0xFF17243B.toInt()
+            val hair = Path().apply { moveTo(cx-dp(38), cy-dp(13)); quadraticTo(cx-dp(35), cy-dp(60), cx, cy-dp(48)); quadraticTo(cx+dp(35), cy-dp(58), cx+dp(39), cy-dp(10)); quadraticTo(cx+dp(12), cy-dp(30), cx-dp(4), cy-dp(20)); quadraticTo(cx-dp(22), cy-dp(1), cx-dp(38), cy-dp(13)); close() }
+            canvas.drawPath(hair, p)
+            p.color = 0xFF20354D.toInt()
+            val blink = (t % 3600) in 1750..1880
+            if (blink) {
+                p.strokeWidth = dp(2).toFloat(); p.style = Paint.Style.STROKE
+                canvas.drawLine(cx-dp(19).toFloat(), cy+dp(2), cx-dp(9).toFloat(), cy+dp(2), p)
+                canvas.drawLine(cx+dp(9).toFloat(), cy+dp(2), cx+dp(19).toFloat(), cy+dp(2), p)
+                p.style = Paint.Style.FILL
+            } else {
+                canvas.drawCircle(cx-dp(14), cy+dp(2), dp(3).toFloat(), p)
+                canvas.drawCircle(cx+dp(14), cy+dp(2), dp(3).toFloat(), p)
+            }
+            p.color = 0xFFB95F68.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = dp(2).toFloat()
+            val smile = Path().apply { moveTo(cx-dp(9), cy+dp(17)); quadTo(cx, cy+dp(25), cx+dp(9), cy+dp(17)) }
+            canvas.drawPath(smile, p); p.style = Paint.Style.FILL
+            p.color = 0xFF8CEBFF.toInt(); p.textSize = dp(11).toFloat(); p.textAlign = Paint.Align.CENTER
+            canvas.drawText("JARVIS", cx, h-dp(4).toFloat(), p)
+            postInvalidateDelayed(45)
+        }
     }
 
     private fun matchWidth() = LinearLayout.LayoutParams(
@@ -342,6 +480,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         speechRecognizer?.destroy()
+        startupTone?.release()
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         super.onDestroy()
