@@ -45,6 +45,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var heardText: TextView
     private var ttsReady = false
     private var torchOn = false
+    private var voiceLoopEnabled = true
     private val uiHandler = Handler(Looper.getMainLooper())
     private var startupTone: ToneGenerator? = null
     private var personality = "प्यारी और दोस्ताना"
@@ -65,79 +66,64 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(28, 36, 28, 36)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF030B18.toInt(), 0xFF0A2340.toInt(), 0xFF061426.toInt()))
+            setPadding(dp(18), dp(12), dp(18), dp(18))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF03070D.toInt(), 0xFF071522.toInt(), 0xFF02060C.toInt()))
         }
-        val title = TextView(this).apply {
-            text = "J A R V I S"
-            textSize = 30f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF65D9FF.toInt())
-        }
-        val subtitle = TextView(this).apply {
-            text = "आपकी अपनी AI सहेली"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFB8D8EA.toInt())
-        }
-        statusText = TextView(this).apply {
-            text = "मैं तैयार हूँ ❤️"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF61E6C2.toInt())
-            setPadding(0, 42, 0, 16)
-        }
-        heardText = TextView(this).apply {
-            text = "माइक्रोफ़ोन दबाकर कहें: नमस्ते जार्विस"
-            textSize = 18f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            setPadding(8, 20, 8, 28)
-        }
-        val listenButton = Button(this).apply {
-            text = "🎙  जार्विस से बात करें"
-            textSize = 16f
-            setOnClickListener { startListening() }
-        }
-        val cameraButton = Button(this).apply {
-            text = "📷  कैमरा खोलें"
-            setOnClickListener { openCamera() }
-        }
-        val torchButton = Button(this).apply {
-            text = "🔦  टॉर्च चालू / बंद"
-            setOnClickListener { heardText.text = toggleFlashlight() }
-        }
-        val note = TextView(this).apply {
-            text = "हिंदी या English में बोलें • मैं ध्यान से सुनूँगी"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF91A9BB.toInt())
-            setPadding(0, 24, 0, 0)
-        }
-        root.addView(title, matchWidth())
-        root.addView(subtitle, matchWidth())
-        root.addView(AnimatedGirlView(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(210)))
-        val welcome = TextView(this).apply {
-            text = "नमस्ते! मैं आपकी JARVIS सहेली हूँ ❤️"
+        val bar = TextView(this).apply {
+            text = "✦   J A R V I S                                      ● LIVE"
             textSize = 17f
             gravity = Gravity.CENTER
-            setTextColor(0xFF8CEBFF.toInt())
+            setTextColor(0xFFB8EDFF.toInt())
+            background = GradientDrawable().apply {
+                cornerRadius = dp(32).toFloat()
+                setColor(0xCC090E15.toInt())
+                setStroke(dp(1), 0x5546DFFF)
+            }
+            setPadding(dp(12), dp(15), dp(12), dp(15))
         }
-        root.addView(welcome, matchWidth())
+        root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
+        root.addView(StartupIntroView(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f))
+        statusText = TextView(this).apply {
+            text = "●  आपकी आवाज़ सुन रही हूँ..."
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF7CEBCB.toInt())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(25).toFloat()
+                setColor(0x2228D6C0)
+                setStroke(dp(1), 0x5548DCC8)
+            }
+        }
         root.addView(statusText, matchWidth())
+        heardText = TextView(this).apply {
+            text = "बस बोलिए — “जार्विस, YouTube खोलो” या “मेरी बैटरी कितनी है?”"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFD4E1EA.toInt())
+            setPadding(dp(8), dp(15), dp(8), dp(15))
+        }
         root.addView(heardText, matchWidth())
-        root.addView(listenButton, matchWidth())
-        root.addView(cameraButton, matchWidth())
-        root.addView(torchButton, matchWidth())
-        val memoryButton = Button(this).apply { text = "🧠  मेरी यादें / नाम सेव करें"; setOnClickListener { editMemory() } }
-        val soulButton = Button(this).apply { text = "✨  JARVIS का स्वभाव चुनें"; setOnClickListener { choosePersonality() } }
-        val worldButton = Button(this).apply { text = "🌍  World Monitor / खबरें"; setOnClickListener { openWorldMonitor() } }
-        val agentsButton = Button(this).apply { text = "🤖  AI Agent Team"; setOnClickListener { showAgentTeam() } }
-        root.addView(memoryButton, matchWidth())
-        root.addView(soulButton, matchWidth())
-        root.addView(worldButton, matchWidth())
-        root.addView(agentsButton, matchWidth())
-        root.addView(note, matchWidth())
+        val mic = Button(this).apply {
+            text = "🎙  TAP TO TALK"
+            textSize = 15f
+            setTextColor(0xFF07131C.toInt())
+            background = GradientDrawable().apply {
+                cornerRadius = dp(30).toFloat()
+                setColor(0xFFEAFBFF.toInt())
+            }
+            setOnClickListener { startListening() }
+        }
+        root.addView(mic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
+        val footer = TextView(this).apply {
+            text = "VOICE CONTROL ACTIVE  •  HINDI / ENGLISH"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF607B8C.toInt())
+            setPadding(0, dp(12), 0, 0)
+        }
+        root.addView(footer, matchWidth())
         setContentView(root)
     }
 
@@ -372,12 +358,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun requestAudioPermission() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
+        } else {
+            uiHandler.postDelayed({ startListening() }, 500L)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 41 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            statusText.text = "●  अनुमति मिल गई — बोलिए..."
+            uiHandler.postDelayed({ startListening() }, 700L)
+        } else if (::statusText.isInitialized) {
+            statusText.text = "माइक्रोफ़ोन अनुमति दें, तभी मैं आपकी आवाज़ सुन पाऊँगी।"
         }
     }
 
     private fun startListening() {
+        if (!voiceLoopEnabled || isFinishing) return
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            statusText.text = "इस फ़ोन पर आवाज़ पहचान उपलब्ध नहीं है।"
+            statusText.text = "इस फोन में Speech Recognition उपलब्ध नहीं है।"
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -387,18 +386,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (speechRecognizer == null) {
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
                 recognizer.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) { statusText.text = "सुन रही हूँ..." }
-                    override fun onBeginningOfSpeech() { statusText.text = "जी, बोलिए। मैं सुन रही हूँ।" }
+                    override fun onReadyForSpeech(params: Bundle?) { statusText.text = "●  सुन रही हूँ... अब बोलिए" }
+                    override fun onBeginningOfSpeech() { statusText.text = "●  जी, आपकी बात सुन रही हूँ" }
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() { statusText.text = "आपकी बात समझ रही हूँ..." }
+                    override fun onEndOfSpeech() { statusText.text = "समझ रही हूँ..." }
                     override fun onError(error: Int) {
-                        statusText.text = "आवाज़ साफ़ नहीं आई। इंटरनेट और माइक्रोफ़ोन जाँचकर फिर बोलिए।"
+                        statusText.text = "आवाज़ का इंतज़ार है... बोलकर देखिए"
+                        if (voiceLoopEnabled) uiHandler.postDelayed({ startListening() }, 1400L)
                     }
                     override fun onResults(results: Bundle?) {
-                        val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull().orEmpty()
+                        val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                         respondTo(words)
+                        if (voiceLoopEnabled) uiHandler.postDelayed({ startListening() }, 2600L)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
                     override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -409,11 +409,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
-            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "जार्विस से हिंदी या English में बात करें")
         }
-        statusText.text = "शुरू हो रहा है..."
-        speechRecognizer?.startListening(intent)
+        try { speechRecognizer?.startListening(intent) }
+        catch (_: Exception) { if (voiceLoopEnabled) uiHandler.postDelayed({ startListening() }, 1800L) }
     }
 
     private fun respondTo(command: String) {
@@ -606,6 +607,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        voiceLoopEnabled = false
+        uiHandler.removeCallbacksAndMessages(null)
         speechRecognizer?.destroy()
         startupTone?.release()
         textToSpeech?.stop()
