@@ -72,7 +72,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(0xFF65D9FF.toInt())
         }
         val subtitle = TextView(this).apply {
-            text = "आपकी अपनी AI साथी"
+            text = "आपकी अपनी AI सहेली"
             textSize = 16f
             gravity = Gravity.CENTER
             setTextColor(0xFFB8D8EA.toInt())
@@ -113,9 +113,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         root.addView(title, matchWidth())
         root.addView(subtitle, matchWidth())
-        root.addView(AnimatedBoyView(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(210)))
+        root.addView(AnimatedGirlView(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(210)))
         val welcome = TextView(this).apply {
-            text = "नमस्ते! मैं आपकी JARVIS साथी हूँ ❤️"
+            text = "नमस्ते! मैं आपकी JARVIS सहेली हूँ ❤️"
             textSize = 17f
             gravity = Gravity.CENTER
             setTextColor(0xFF8CEBFF.toInt())
@@ -191,7 +191,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setPositiveButton("ठीक है", null).show()
     }
 
-    private inner class AnimatedBoyView(context: Context) : View(context) {
+    private inner class AnimatedGirlView(context: Context) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -207,27 +207,36 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val a = t / 900.0 + i * Math.PI / 6
                 val x = cx + kotlin.math.cos(a).toFloat() * dp(91)
                 val y = cy + kotlin.math.sin(a).toFloat() * dp(91)
-                p.color = if (i % 3 == 0) 0xFF8CF4FF.toInt() else 0xFF258BCB.toInt()
+                p.color = if (i % 3 == 0) 0xFFFFB6E1.toInt() else 0xFF55BCEB.toInt()
                 canvas.drawCircle(x, y, dp(if (i % 3 == 0) 3 else 2).toFloat(), p)
             }
-            // Friendly animated cartoon boy: hair, face, jacket and blinking eyes.
-            p.color = 0xFF173E68.toInt()
-            canvas.drawRoundRect(RectF(cx-dp(43), cy+dp(43), cx+dp(43), cy+dp(104)), dp(22).toFloat(), dp(22).toFloat(), p)
-            p.color = 0xFF42BCEB.toInt()
-            canvas.drawRoundRect(RectF(cx-dp(24), cy+dp(52), cx+dp(24), cy+dp(99)), dp(12).toFloat(), dp(12).toFloat(), p)
-            p.color = 0xFFFFD3B2.toInt()
-            canvas.drawOval(RectF(cx-dp(10), cy+dp(27), cx+dp(10), cy+dp(53)), p)
-            p.color = 0xFF17243B.toInt()
-            canvas.drawOval(RectF(cx-dp(43), cy-dp(47), cx+dp(43), cy+dp(45)), p)
-            p.color = 0xFFFFD3B2.toInt()
-            canvas.drawOval(RectF(cx-dp(37), cy-dp(42), cx+dp(37), cy+dp(43)), p)
-            p.color = 0xFF17243B.toInt()
-            val hair = Path().apply { moveTo(cx-dp(38), cy-dp(13)); quadTo(cx-dp(35), cy-dp(60), cx, cy-dp(48)); quadTo(cx+dp(35), cy-dp(58), cx+dp(39), cy-dp(10)); quadTo(cx+dp(12), cy-dp(30), cx-dp(4), cy-dp(20)); quadTo(cx-dp(22), cy-dp(1), cx-dp(38), cy-dp(13)); close() }
-            canvas.drawPath(hair, p)
-            p.color = 0xFF20354D.toInt()
+            // Cartoon girl with long hair, a pink bow and a dress.
+            p.color = 0xFFB94F91.toInt()
+            canvas.drawRoundRect(RectF(cx-dp(43), cy+dp(43), cx+dp(43), cy+dp(105)), dp(20).toFloat(), dp(20).toFloat(), p)
+            p.color = 0xFFFF83C6.toInt()
+            canvas.drawRoundRect(RectF(cx-dp(25), cy+dp(50), cx+dp(25), cy+dp(101)), dp(13).toFloat(), dp(13).toFloat(), p)
+            p.color = 0xFFFFD7BD.toInt()
+            canvas.drawRoundRect(RectF(cx-dp(10), cy+dp(28), cx+dp(10), cy+dp(55)), dp(8).toFloat(), dp(8).toFloat(), p)
+            // Long hair behind the face
+            p.color = 0xFF542C48.toInt()
+            canvas.drawRoundRect(RectF(cx-dp(46), cy-dp(45), cx+dp(46), cy+dp(74)), dp(35).toFloat(), dp(35).toFloat(), p)
+            p.color = 0xFFFFD7BD.toInt()
+            canvas.drawOval(RectF(cx-dp(36), cy-dp(43), cx+dp(36), cy+dp(44)), p)
+            // Fringe
+            p.color = 0xFF542C48.toInt()
+            val fringe = Path().apply { moveTo(cx-dp(36), cy-dp(12)); quadTo(cx-dp(28), cy-dp(57), cx, cy-dp(43)); quadTo(cx+dp(29), cy-dp(57), cx+dp(37), cy-dp(12)); quadTo(cx+dp(8), cy-dp(29), cx-dp(4), cy-dp(19)); quadTo(cx-dp(20), cy-dp(4), cx-dp(36), cy-dp(12)); close() }
+            canvas.drawPath(fringe, p)
+            // Bow
+            p.color = 0xFFFF70B7.toInt()
+            val bowL = Path().apply { moveTo(cx+dp(18), cy-dp(39)); lineTo(cx+dp(42), cy-dp(53)); lineTo(cx+dp(40), cy-dp(27)); close() }
+            val bowR = Path().apply { moveTo(cx+dp(21), cy-dp(39)); lineTo(cx+dp(4), cy-dp(57)); lineTo(cx+dp(5), cy-dp(29)); close() }
+            canvas.drawPath(bowL, p); canvas.drawPath(bowR, p)
+            canvas.drawCircle(cx+dp(21), cy-dp(40), dp(4).toFloat(), p)
+            // Eyes blink
+            p.color = 0xFF39263A.toInt()
             val blink = (t % 3600) in 1750..1880
             if (blink) {
-                p.strokeWidth = dp(2).toFloat(); p.style = Paint.Style.STROKE
+                p.style = Paint.Style.STROKE; p.strokeWidth = dp(2).toFloat()
                 canvas.drawLine(cx-dp(19).toFloat(), cy+dp(2), cx-dp(9).toFloat(), cy+dp(2), p)
                 canvas.drawLine(cx+dp(9).toFloat(), cy+dp(2), cx+dp(19).toFloat(), cy+dp(2), p)
                 p.style = Paint.Style.FILL
@@ -235,10 +244,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 canvas.drawCircle(cx-dp(14), cy+dp(2), dp(3).toFloat(), p)
                 canvas.drawCircle(cx+dp(14), cy+dp(2), dp(3).toFloat(), p)
             }
-            p.color = 0xFFB95F68.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = dp(2).toFloat()
-            val smile = Path().apply { moveTo(cx-dp(9), cy+dp(17)); quadTo(cx, cy+dp(25), cx+dp(9), cy+dp(17)) }
+            p.color = 0xFFE77D91.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = dp(2).toFloat()
+            val smile = Path().apply { moveTo(cx-dp(9), cy+dp(17)); quadTo(cx, cy+dp(26), cx+dp(9), cy+dp(17)) }
             canvas.drawPath(smile, p); p.style = Paint.Style.FILL
-            p.color = 0xFF8CEBFF.toInt(); p.textSize = dp(11).toFloat(); p.textAlign = Paint.Align.CENTER
+            p.color = 0xFFFFB6E1.toInt(); p.textSize = dp(11).toFloat(); p.textAlign = Paint.Align.CENTER
             canvas.drawText("JARVIS", cx, h-dp(4).toFloat(), p)
             postInvalidateDelayed(45)
         }
@@ -470,6 +479,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = textToSpeech?.setLanguage(hindiLocale)
+            // Prefer an installed Hindi voice explicitly labelled female; voice labels vary by TTS engine.
+            val femaleHindiVoice = textToSpeech?.voices
+                ?.filter { it.locale.language == "hi" }
+                ?.firstOrNull { it.name.contains("female", ignoreCase = true) || it.name.contains("woman", ignoreCase = true) }
+            if (femaleHindiVoice != null) textToSpeech?.voice = femaleHindiVoice
+            textToSpeech?.setPitch(1.08f)
+            textToSpeech?.setSpeechRate(0.94f)
             ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
             if (!ttsReady && ::statusText.isInitialized) {
