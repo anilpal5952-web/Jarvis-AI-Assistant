@@ -50,6 +50,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val uiHandler = Handler(Looper.getMainLooper())
     private var startupTone: ToneGenerator? = null
     private var personality = "प्यारी और दोस्ताना"
+    private var welcomeSpoken = false
     private val hindiLocale = Locale("hi", "IN")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,6 +61,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         uiHandler.postDelayed({
             buildScreen()
             requestAudioPermission()
+            uiHandler.postDelayed({ speakWelcomeIfReady() }, 650L)
         }, 4200L)
     }
 
@@ -134,12 +136,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { startListening() }
         }
         root.addView(mic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
-        val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        fun quickButton(label: String, action: () -> Unit) = Button(this).apply { text = label; textSize = 12f; isAllCaps = false; setOnClickListener { action() } }
-        quickRow.addView(quickButton("📞 कॉल") { requestNumberAndDial() }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        quickRow.addView(quickButton("💬 मैसेज") { requestMessageDetails() }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        quickRow.addView(quickButton("🤳 सेल्फी") { openFrontCamera() }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        root.addView(quickRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
+        val features = Button(this).apply {
+            text = "✦  सभी फीचर्स"
+            textSize = 14f
+            isAllCaps = false
+            setTextColor(0xFFEAFBFF.toInt())
+            background = GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat()
+                setColor(0xFF102A3B.toInt())
+                setStroke(dp(1), 0xFF347D9C.toInt())
+            }
+            setOnClickListener { openFeatureMenu() }
+        }
+        root.addView(features, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         val footer = TextView(this).apply {
             text = "VOICE CONTROL ACTIVE  •  HINDI / ENGLISH"
             textSize = 10f
@@ -158,11 +167,52 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         try {
             startupTone = ToneGenerator(AudioManager.STREAM_MUSIC, 65)
             val tone = startupTone ?: return
-            tone.startTone(ToneGenerator.TONE_DTMF_1, 150)
-            uiHandler.postDelayed({ tone.startTone(ToneGenerator.TONE_DTMF_5, 170) }, 170)
-            uiHandler.postDelayed({ tone.startTone(ToneGenerator.TONE_DTMF_9, 230) }, 370)
-            uiHandler.postDelayed({ tone.release(); startupTone = null }, 750)
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 110)
+            uiHandler.postDelayed({ tone.startTone(ToneGenerator.TONE_PROP_BEEP, 150) }, 210)
+            uiHandler.postDelayed({ tone.release(); startupTone = null }, 520)
         } catch (_: Exception) { }
+    }
+
+    private fun speakWelcomeIfReady() {
+        if (welcomeSpoken || !ttsReady || !::statusText.isInitialized) return
+        welcomeSpoken = true
+        speak("नमस्ते! ❤️ मैं जार्विस हूँ। बताइए, आज मैं आपकी क्या मदद करूँ?")
+    }
+
+    private fun openFeatureMenu() {
+        val labels = arrayOf(
+            "📞 कॉल करें", "💬 SMS मैसेज", "🤳 फ्रंट कैमरा / सेल्फी",
+            "📷 कैमरा", "🟢 WhatsApp", "✉️ ईमेल", "🗺 मैप और रास्ता",
+            "🔦 टॉर्च", "▶ YouTube", "♫ Spotify", "🔎 Google Search",
+            "⚙ फोन सेटिंग", "⏰ अलार्म", "🔋 बैटरी", "🧠 मेरी यादें",
+            "💗 मेरा स्वभाव", "🌍 World Monitor", "🤖 Agent Team"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("JARVIS फीचर्स")
+            .setItems(labels) { _, which ->
+                when (which) {
+                    0 -> requestNumberAndDial()
+                    1 -> requestMessageDetails()
+                    2 -> openFrontCamera()
+                    3 -> openCamera()
+                    4 -> openWhatsApp()
+                    5 -> composeEmail()
+                    6 -> openMaps("")
+                    7 -> speak(toggleFlashlight())
+                    8 -> speak(launchYouTube())
+                    9 -> speak(launchSpotify())
+                    10 -> webSearch("")
+                    11 -> openSettings("")
+                    12 -> speak(setAlarm())
+                    13 -> speak(batteryStatus())
+                    14 -> editMemory()
+                    15 -> choosePersonality()
+                    16 -> openWorldMonitor()
+                    17 -> showAgentTeam()
+                }
+            }
+            .setNegativeButton("बंद करें", null)
+            .show()
     }
 
     private fun editMemory() {
@@ -300,11 +350,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             line.clearShadowLayer()
 
             titlePaint.textSize = dp(29).toFloat()
-            canvas.drawText("It's an emotional", cx, h * 0.715f, titlePaint)
+            canvas.drawText("नमस्ते, मैं जार्विस हूँ", cx, h * 0.715f, titlePaint)
             titlePaint.color = 0xFF79E7F6.toInt()
-            canvas.drawText("character that lives", cx, h * 0.715f + dp(39), titlePaint)
-            titlePaint.color = 0xFFF5FBFF.toInt()
-            canvas.drawText("inside the system.", cx, h * 0.715f + dp(78), titlePaint)
+            canvas.drawText("आपकी अपनी AI साथी", cx, h * 0.715f + dp(43), titlePaint)
             subPaint.textSize = dp(16).toFloat()
             canvas.drawText("It talks. It remembers you.", cx, h * 0.715f + dp(132), subPaint)
             canvas.drawText("आपकी अपनी AI सहेली", cx, h * 0.715f + dp(164), subPaint)
@@ -723,6 +771,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 result != TextToSpeech.LANG_NOT_SUPPORTED
             if (!ttsReady && ::statusText.isInitialized) {
                 statusText.text = "हिंदी आवाज़ के लिए फोन में Hindi TTS डेटा इंस्टॉल करें।"
+            } else if (::statusText.isInitialized) {
+                uiHandler.postDelayed({ speakWelcomeIfReady() }, 250L)
             }
         }
     }
