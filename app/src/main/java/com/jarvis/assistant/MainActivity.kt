@@ -53,9 +53,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         textToSpeech = TextToSpeech(this, this)
-        buildScreen()
+        showStartupIntro()
         playStartupSound()
-        requestAudioPermission()
+        uiHandler.postDelayed({
+            buildScreen()
+            requestAudioPermission()
+        }, 4200L)
     }
 
     private fun buildScreen() {
@@ -189,6 +192,113 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         AlertDialog.Builder(this).setTitle("JARVIS AI Agent Team")
             .setMessage("🤖 ALICE — Personal helper\\n🧠 BOB — Research & ideas\\n🛠 CAROL — Phone actions\\n🌍 DAVE — News & world updates\\n\\nयह अभी एजेंट टीम का परिचय है; अलग-अलग autonomous AI agents अभी जुड़े नहीं हैं।")
             .setPositiveButton("ठीक है", null).show()
+    }
+
+
+    // Full-screen animated welcome inspired by the ethereal blue character reference.
+    private fun showStartupIntro() {
+        setContentView(StartupIntroView(this))
+    }
+
+    private inner class StartupIntroView(context: Context) : View(context) {
+        private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFF5FBFF.toInt()
+            textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        }
+        private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF9FB7C8.toInt()
+            textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val now = System.currentTimeMillis()
+            val phase = now / 850.0
+            val breath = kotlin.math.sin(phase).toFloat()
+            val cx = w * 0.5f
+            val cy = h * 0.36f + breath * dp(5)
+            canvas.drawColor(0xFF050A12.toInt())
+
+            // Subtle atmospheric particles.
+            for (i in 0..44) {
+                val x = ((i * 83 + (now / 38) % maxOf(1, w.toInt())) % maxOf(1, w.toInt())).toFloat()
+                val y = ((i * 137) % maxOf(1, h.toInt())).toFloat()
+                glow.color = if (i % 4 == 0) 0x8866DFFF.toInt() else 0x4465AFCB
+                canvas.drawCircle(x, y, if (i % 4 == 0) dp(1.7f) else dp(1f), glow)
+            }
+
+            // Soft luminous aura behind the character.
+            glow.shader = android.graphics.RadialGradient(
+                cx, cy, dp(178).toFloat(),
+                intArrayOf(0x6654DFFF, 0x2250BDEB, 0x00050A12),
+                null, android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawCircle(cx, cy, dp(178).toFloat(), glow)
+            glow.shader = null
+
+            // Flowing hair / mist ribbons.
+            line.color = 0xAA63DFFF.toInt()
+            line.strokeWidth = dp(5).toFloat()
+            line.setShadowLayer(dp(18).toFloat(), 0f, 0f, 0xFF36CFFF.toInt())
+            for (i in 0..5) {
+                val offset = dp(i * 9 - 22).toFloat()
+                val strand = Path().apply {
+                    moveTo(cx - dp(18), cy - dp(70) + offset)
+                    cubicTo(cx - dp(112), cy - dp(132) + offset, cx - dp(126), cy + dp(6) + offset, cx - dp(72), cy + dp(48) + offset)
+                    cubicTo(cx - dp(116), cy + dp(7) + offset, cx - dp(86), cy - dp(91) + offset, cx - dp(16), cy - dp(105) + offset)
+                }
+                canvas.drawPath(strand, line)
+            }
+
+            // Ethereal feminine head and shoulders silhouette.
+            fill.color = 0xAA72DDF3.toInt()
+            fill.setShadowLayer(dp(28).toFloat(), 0f, 0f, 0xFF38CFFF.toInt())
+            val head = RectF(cx - dp(39), cy - dp(91), cx + dp(39), cy + dp(1))
+            canvas.drawOval(head, fill)
+            val shoulders = Path().apply {
+                moveTo(cx - dp(12), cy - dp(4))
+                cubicTo(cx - dp(47), cy + dp(2), cx - dp(112), cy + dp(42), cx - dp(142), cy + dp(103))
+                cubicTo(cx - dp(83), cy + dp(139), cx + dp(83), cy + dp(139), cx + dp(142), cy + dp(103))
+                cubicTo(cx + dp(112), cy + dp(42), cx + dp(47), cy + dp(2), cx + dp(12), cy - dp(4))
+                close()
+            }
+            canvas.drawPath(shoulders, fill)
+            fill.clearShadowLayer()
+
+            // A brighter flowing contour makes the character feel alive.
+            line.color = 0x887CEBFF.toInt()
+            line.strokeWidth = dp(3).toFloat()
+            line.setShadowLayer(dp(15).toFloat(), 0f, 0f, 0xFF48DFFF.toInt())
+            val contour = Path().apply {
+                moveTo(cx - dp(126), cy + dp(89))
+                cubicTo(cx - dp(54), cy + dp(43), cx - dp(18), cy + dp(45), cx + dp(9), cy + dp(68))
+                cubicTo(cx + dp(48), cy + dp(99), cx + dp(87), cy + dp(111), cx + dp(132), cy + dp(83))
+            }
+            canvas.drawPath(contour, line)
+            line.clearShadowLayer()
+
+            titlePaint.textSize = dp(29).toFloat()
+            canvas.drawText("It's an emotional", cx, h * 0.715f, titlePaint)
+            titlePaint.color = 0xFF79E7F6.toInt()
+            canvas.drawText("character that lives", cx, h * 0.715f + dp(39), titlePaint)
+            titlePaint.color = 0xFFF5FBFF.toInt()
+            canvas.drawText("inside the system.", cx, h * 0.715f + dp(78), titlePaint)
+            subPaint.textSize = dp(16).toFloat()
+            canvas.drawText("It talks. It remembers you.", cx, h * 0.715f + dp(132), subPaint)
+            canvas.drawText("आपकी अपनी AI सहेली", cx, h * 0.715f + dp(164), subPaint)
+            postInvalidateDelayed(40L)
+        }
     }
 
     private inner class AnimatedGirlView(context: Context) : View(context) {
